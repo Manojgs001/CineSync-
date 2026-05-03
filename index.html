@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login & Movies</title>
+  <link href="style.css" rel="stylesheet">
+</head>
+<body>
+
+  <!-- Login Page -->
+  <div class="container" id="loginPage">
+    <div class="card">
+      <h2>Login</h2>
+      <input type="email" id="email" placeholder="Enter Email" required><br>
+      <input type="password" id="password" placeholder="Enter Password" required><br>
+      <button onclick="login()" id="loginBtn">Login</button>
+      <p id="errorMsg" style="color:#ef4444; margin-top: 10px; font-weight: bold; font-size: 14px;"></p>
+    </div>
+  </div>
+
+  <!-- Movie Page -->
+  <div id="moviePage">
+    <h1>🎥 Movie Search</h1>
+    <div>
+      <input type="text" id="searchInput" placeholder="Enter movie name">
+      <button onclick="searchMovies()" id="searchBtn">Search</button>
+    </div>
+    <ul id="movieList"></ul>
+  </div>
+
+  <script>
+    const apiKey = "33583da4"; // 🔑 Replace with your OMDb API key
+
+    // Listen for 'Enter' key presses
+    document.getElementById('password').addEventListener("keypress", function(event) {
+      if (event.key === "Enter") login();
+    });
+    document.getElementById('searchInput').addEventListener("keypress", function(event) {
+      if (event.key === "Enter") searchMovies();
+    });
+
+    async function login() {
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value.trim();
+      const errorMsg = document.getElementById("errorMsg");
+
+      if (!email || !password) {
+        errorMsg.textContent = "Please enter both email and password.";
+        return;
+      }
+
+      try {
+        const res = await fetch("user.json");
+        if (!res.ok) throw new Error("Failed to load user database");
+        
+        const users = await res.json();
+
+        // Check if user exists
+        const user = users.find(u => u.email === email && u.password === password);
+
+        if (user) {
+          // Switch pages
+          document.getElementById("loginPage").style.display = "none";
+          document.getElementById("moviePage").style.display = "block";
+          errorMsg.textContent = "";
+
+          // Show personalized greeting
+          const movieHeader = document.querySelector("#moviePage h1");
+          movieHeader.innerHTML = `🎥 Welcome, ${user.name || 'User'}! Movie Search`;
+        } else {
+          errorMsg.textContent = "Invalid email or password.";
+        }
+      } catch (err) {
+        console.error("Error loading user.json:", err);
+        errorMsg.textContent = "System error during login.";
+      }
+    }
+
+    async function searchMovies() {
+      const searchTerm = document.getElementById("searchInput").value.trim();
+      
+      if (!searchTerm) return; 
+
+      const apiUrl = `https://www.omdbapi.com/?apikey=${apiKey}&s=${searchTerm}`;
+      const movieList = document.getElementById("movieList");
+
+      movieList.innerHTML = "<p style='color: white; text-align: center; width: 100%; font-size: 18px;'>Loading movies...</p>";
+
+      try {
+        const response = await fetch(apiUrl);
+        const data = await response.json();
+
+        movieList.innerHTML = ""; 
+
+        if (data.Response === "True") {
+          data.Search.forEach(movie => {
+            const li = document.createElement("li");
+            li.classList.add("movie-card");
+
+            const posterImg = movie.Poster !== "N/A" ? movie.Poster : 'https://via.placeholder.com/200x300?text=No+Image';
+
+            li.innerHTML = `
+              <img src="${posterImg}" alt="${movie.Title}">
+              <h3>${movie.Title}</h3>
+              <p><i>Year: ${movie.Year} </i></p>
+              <p style="font-size: 13px; color: #94a3b8;">Type: ${movie.Type.toUpperCase()}</p>
+            `;
+            movieList.appendChild(li);
+          });
+        } else {
+          movieList.innerHTML = `<p style='color: white; text-align: center; width: 100%; font-size: 18px;'>No movies found for "${searchTerm}"</p>`;
+        }
+      } catch (error) {
+        console.error("Error fetching movies:", error);
+        movieList.innerHTML = `<p style='color: white; text-align: center; width: 100%; font-size: 18px;'>Error fetching movies. Check your internet connection.</p>`;
+      }
+    }
+  </script>
+
+</body>
+</html>
